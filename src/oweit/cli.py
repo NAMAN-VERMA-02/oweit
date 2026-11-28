@@ -38,6 +38,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("stats", help="reminders per promise, moves because busy, LLM calls")
 
+    s = sub.add_parser("ui", help="open the promise list in your browser (local only)")
+    s.add_argument("--port", type=int, default=0, help="default: any free port")
+    s.add_argument("--no-open", action="store_true", help="print the link instead of opening it")
+
     s = sub.add_parser("schedule", help="run `oweit tick` every N minutes (Task Scheduler)")
     s.add_argument("action", choices=["install", "remove"])
     s.add_argument("--every", type=int, default=30, help="minutes (default 30)")
@@ -155,6 +159,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.print_help()
         return 0
     cfg = config.load(args.config)
+    if args.cmd == "ui":  # the UI opens the database itself, per request, and reports a bad path
+        from oweit import ui
+
+        ui.serve(args.db or cfg["db"], cfg, args.port, not args.no_open)
+        return 0
     conn = store.connect(args.db or cfg["db"])
     try:
         if args.cmd == "scan":
