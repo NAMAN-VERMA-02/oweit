@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>oweit: promises you made</title>
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<!-- icons: hand-authored, 24px grid, 1.6 stroke -->
+<svg class="sprite" width="0" height="0" aria-hidden="true">
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4.5 5.5h15a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H11l-4.5 3.5v-3.5h-2a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="1.5"/><path d="m3.5 7 8.5 6.5L20.5 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+</svg>
+<div class="sheet">
+  <div class="bar" id="bar"><h1>Promises you made</h1></div>
+  <header>
+    <p id="today" class="line"></p>
+    <p id="reminder" class="line"></p>
+    <p id="now" class="line"></p>
+  </header>
+  <main id="main" aria-live="polite" aria-busy="true">
+    <div class="loading" aria-label="Loading your promises">
+      <span></span><span></span><span></span>
+    </div>
+  </main>
+  <footer>
+    <p>Up and down arrows move between promises. Enter marks the focused one kept.</p>
+    <p id="dbpath" class="path"></p>
+  </footer>
+</div>
+<p id="toast" class="toast" role="status" hidden></p>
+</body>
+</html>
