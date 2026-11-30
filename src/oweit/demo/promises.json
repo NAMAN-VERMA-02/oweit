@@ -1,0 +1,128 @@
+[
+ {
+  "to": "Riya",
+  "what": "send the DBMS notes",
+  "quote": "yes will send by sunday",
+  "channel": "whatsapp",
+  "due": -1,
+  "said_days_ago": 4,
+  "done": false
+ },
+ {
+  "to": "Aman",
+  "what": "pay back 500",
+  "quote": "I'll pay you tomorrow, promise",
+  "channel": "whatsapp",
+  "due": 1,
+  "said_days_ago": 2,
+  "done": false
+ },
+ {
+  "to": "Megha, CSE-B 2028",
+  "what": "upload the OS assignment pdf",
+  "quote": "I have it, will upload to the group in 5 min",
+  "channel": "whatsapp",
+  "due": 3,
+  "said_days_ago": 6,
+  "done": false
+ },
+ {
+  "to": "Priya",
+  "what": "share the ER diagram",
+  "quote": "I'll do the ER diagram, will share by thursday night",
+  "channel": "gmail",
+  "due": 6,
+  "said_days_ago": 6,
+  "done": false
+ },
+ {
+  "to": "Kabir",
+  "what": "transfer rent share",
+  "quote": "will transfer it by the 25th",
+  "channel": "whatsapp",
+  "due": 9,
+  "said_days_ago": 3,
+  "done": false
+ },
+ {
+  "to": "Dev",
+  "what": "push a fix for the login API",
+  "quote": "on it, will push a fix before standup tomorrow",
+  "channel": "whatsapp",
+  "due": 12,
+  "said_days_ago": 18,
+  "done": false
+ },
+ {
+  "to": "Rohan, DSA Squad",
+  "what": "send the mock interview link",
+  "quote": "I'll host it, will send the meet link by 10am",
+  "channel": "gmail",
+  "due": 24,
+  "said_days_ago": 10,
+  "done": false
+ },
+ {
+  "to": "Tanya",
+  "what": "come to her birthday dinner",
+  "quote": "yes ofc, I'll be there by 8!",
+  "channel": "whatsapp",
+  "due": 40,
+  "said_days_ago": 0,
+  "done": false
+ },
+ {
+  "to": "Arjun",
+  "what": "send resume",
+  "quote": "thank you so much! I'll send it tonight after fixing the projects section",
+  "channel": "whatsapp",
+  "due": null,
+  "said_days_ago": 12,
+  "done": false
+ },
+ {
+  "to": "Papa",
+  "what": "mail the fees receipt",
+  "quote": "ok papa, I'll mail it to you tomorrow morning",
+  "channel": "gmail",
+  "due": null,
+  "said_days_ago": 16,
+  "done": false
+ },
+ {
+  "to": "Rohit",
+  "what": "set up Python on his laptop",
+  "quote": "yes, I'll come over on saturday and set it up",
+  "channel": "whatsapp",
+  "due": null,
+  "said_days_ago": 4,
+  "done": false
+ },
+ {
+  "to": "Mom",
+  "what": "call her",
+  "quote": "I'll call you after dinner",
+  "channel": "whatsapp",
+  "due": 0,
+  "said_days_ago": 4,
+  "done": true
+ },
+ {
+  "to": "Sneha",
+  "what": "bring the calculator",
+  "quote": "sure, I'll bring it to class on monday",
+  "channel": "whatsapp",
+  "due": 2,
+  "said_days_ago": 14,
+  "done": true
+ },
+ {
+  "to": "Kabir",
+  "what": "pick up milk",
+  "quote": "yeah I'll pick it up in the evening",
+  "channel": "whatsapp",
+  "due": -3,
+  "said_days_ago": 8,
+  "done": true
+ }
+]

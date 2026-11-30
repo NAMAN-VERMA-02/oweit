@@ -93,6 +93,11 @@ uv tool install git+https://github.com/NAMAN-VERMA-02/oweit
    you're logged in, through the windowless `oweitw`, so no console window flashes. On macOS
    and Linux it prints a cron line instead.
 
+`oweit ui` opens the same list in your browser, on 127.0.0.1 only, with a one-time key in the
+link it prints. It marks promises kept or snoozes them for a day or a week, and never calls an
+LLM. `oweit ui --demo` shows 14 synthetic promises in a temp copy that is deleted on exit, so
+you can try it before scanning anything.
+
 `oweit stats` shows the live numbers: reminders per promise, promises moved because you were
 busy, and LLM calls made.
 
