@@ -7,16 +7,21 @@ Reads and updates the same SQLite file the CLI uses, through the same store func
 import json
 import mimetypes
 import secrets
+import shutil
 import sqlite3
+import tempfile
+import threading
 import webbrowser
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import unquote, urlsplit
 
 from oweit import busy, schedule, store
 
 UI_DIR = Path(__file__).parent / "ui"
+DEMO_FILE = Path(__file__).parent / "demo" / "promises.json"
 SOON_DAYS = 7
 SNOOZE_CHOICES = (1, 7)
 CSP = (
@@ -110,7 +115,51 @@ def snapshot(db: Path, cfg: dict, now: datetime | None = None) -> dict:
     return out
 
 
-def make_handler(db: Path, cfg: dict, token: str, port_of):
+class Session:
+    """Which database the server reads. `start_demo` swaps it for a throwaway synthetic copy."""
+
+    def __init__(self, db: str | Path):
+        self.db = Path(db)
+        self.demo_dir: Path | None = None
+        self._lock = threading.Lock()
+
+    @property
+    def demo(self) -> bool:
+        return self.demo_dir is not None
+
+    def start_demo(self) -> None:
+        with self._lock:
+            if self.demo_dir:
+                return
+            self.demo_dir = Path(tempfile.mkdtemp(prefix="oweit-demo-"))
+            self.db = self.demo_dir / "demo.db"
+            build_demo(self.db)
+
+    def cleanup(self) -> None:
+        with self._lock:
+            if self.demo_dir:
+                shutil.rmtree(self.demo_dir, ignore_errors=True)
+                self.demo_dir = None
+
+
+def build_demo(path: Path) -> None:
+    """Synthetic promises through the store API. No LLM, no real data."""
+    today = date.today()
+    conn = store.connect(path)
+    try:
+        for i, e in enumerate(json.loads(DEMO_FILE.read_text(encoding="utf-8"))):
+            due = today + timedelta(days=e["due"]) if e["due"] is not None else None
+            said = datetime.combine(today - timedelta(days=e["said_days_ago"]), time(20, 5))
+            p = SimpleNamespace(to=e["to"], what=e["what"], due=due, quote=e["quote"])
+            store.add_promise(conn, f"demo:{i}", e["channel"], said, p, today)
+            if e["done"]:
+                conn.execute("UPDATE promises SET status='done' WHERE key=?", (f"demo:{i}",))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def make_handler(session: Session, cfg: dict, token: str, port_of):
     class Handler(BaseHTTPRequestHandler):
         server_version = "oweit"
 
@@ -146,9 +195,9 @@ def make_handler(db: Path, cfg: dict, token: str, port_of):
                 if not self._authed():
                     return self._json(403, {"error": "bad token"})
                 try:
-                    return self._json(200, snapshot(db, cfg))
+                    return self._json(200, snapshot(session.db, cfg) | {"demo": session.demo})
                 except (sqlite3.Error, OSError) as e:
-                    return self._json(500, {"error": str(e), "db": str(db)})
+                    return self._json(500, {"error": str(e), "db": str(session.db)})
             if path.startswith("/api/"):
                 return self._json(404, {"error": "not found"})
             self._static(path)
@@ -170,6 +219,9 @@ def make_handler(db: Path, cfg: dict, token: str, port_of):
             if not self._authed():
                 return self._json(403, {"error": "bad token"})
             path = urlsplit(self.path).path
+            if path == "/api/demo":
+                session.start_demo()
+                return self._json(200, {"ok": True})
             if path not in ("/api/done", "/api/snooze"):
                 return self._json(404, {"error": "not found"})
             try:
@@ -183,7 +235,7 @@ def make_handler(db: Path, cfg: dict, token: str, port_of):
             except (ValueError, KeyError, TypeError):
                 return self._json(400, {"error": "bad request"})
             try:
-                conn = store.connect(db)
+                conn = store.connect(session.db)
                 try:
                     if path == "/api/done":
                         ok = store.set_done(conn, pid)
@@ -193,23 +245,33 @@ def make_handler(db: Path, cfg: dict, token: str, port_of):
                 finally:
                     conn.close()
             except (sqlite3.Error, OSError) as e:
-                return self._json(500, {"error": str(e), "db": str(db)})
+                return self._json(500, {"error": str(e), "db": str(session.db)})
             self._json(200 if ok else 404, {"ok": ok})
 
     return Handler
 
 
-def make_server(db: str | Path, cfg: dict, port: int = 0) -> tuple[ThreadingHTTPServer, str]:
+def make_server(
+    db: str | Path, cfg: dict, port: int = 0, demo: bool = False
+) -> tuple[ThreadingHTTPServer, str]:
     token = secrets.token_urlsafe(32)
-    handler = make_handler(Path(db), cfg, token, lambda: httpd.server_address[1])
+    session = Session(db)
+    if demo:
+        session.start_demo()  # never opens `db`
+    handler = make_handler(session, cfg, token, lambda: httpd.server_address[1])
     httpd = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    httpd.session = session
     return httpd, token
 
 
-def serve(db: str | Path, cfg: dict, port: int = 0, open_browser: bool = True) -> None:
-    httpd, token = make_server(db, cfg, port)
+def serve(
+    db: str | Path, cfg: dict, port: int = 0, open_browser: bool = True, demo: bool = False
+) -> None:
+    httpd, token = make_server(db, cfg, port, demo)
     url = f"http://127.0.0.1:{httpd.server_address[1]}/"
-    print(f"oweit ui on {url}  (database: {db})\nCtrl+C to stop.", flush=True)
+    where = "demo data, deleted on exit" if demo else f"database: {db}"
+    print(f"oweit ui on {url}  ({where})", flush=True)
+    print("Ctrl+C to stop.", flush=True)
     if open_browser:
         webbrowser.open(f"{url}#t={token}")
     else:
@@ -220,3 +282,4 @@ def serve(db: str | Path, cfg: dict, port: int = 0, open_browser: bool = True) -
         pass
     finally:
         httpd.server_close()
+        httpd.session.cleanup()

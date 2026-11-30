@@ -106,3 +106,35 @@ def test_missing_db_is_the_empty_state(tmp_path):
 def test_database_path_that_is_a_folder_is_an_error(tmp_path):
     with pytest.raises(OSError, match="folder"):
         ui.snapshot(tmp_path, CFG)
+
+
+def test_demo_needs_the_token_and_swaps_in_a_temp_copy(server):
+    port, token, db = server
+    assert call(port, "POST", "/api/demo", body={})[0] == 403
+    assert call(port, "POST", "/api/demo", token="wrong", body={})[0] == 403
+    assert call(port, "POST", "/api/demo", token=token, body={})[0] == 200
+    state = json.loads(call(port, "GET", "/api/state", token=token)[1])
+    assert state["demo"] and len(state["promises"]) > 10
+    assert state["db"] != str(db)
+    assert call(port, "POST", "/api/done", token=token, body={"id": 1})[0] == 200
+    conn = store.connect(db)  # the real file never saw the write
+    assert conn.execute("SELECT status FROM promises").fetchone()["status"] == "open"
+
+
+def test_demo_never_opens_the_default_path(tmp_path):
+    sentinel = tmp_path / "real" / "oweit.db"
+    httpd, token = ui.make_server(sentinel, CFG, demo=True)
+    try:
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        port = httpd.server_address[1]
+        state = json.loads(call(port, "GET", "/api/state", token=token)[1])
+        assert state["demo"] and state["db"] != str(sentinel)
+        demo_dir = httpd.session.demo_dir
+        assert demo_dir.name.startswith("oweit-demo-") and demo_dir.is_dir()
+        assert call(port, "POST", "/api/snooze", token=token, body={"id": 1, "days": 1})[0] == 200
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        httpd.session.cleanup()
+    assert not sentinel.exists() and not sentinel.parent.exists()
+    assert not demo_dir.exists()

@@ -41,6 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("ui", help="open the promise list in your browser (local only)")
     s.add_argument("--port", type=int, default=0, help="default: any free port")
     s.add_argument("--no-open", action="store_true", help="print the link instead of opening it")
+    s.add_argument("--demo", action="store_true", help="synthetic promises in a temp copy")
 
     s = sub.add_parser("schedule", help="run `oweit tick` every N minutes (Task Scheduler)")
     s.add_argument("action", choices=["install", "remove"])
@@ -162,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "ui":  # the UI opens the database itself, per request, and reports a bad path
         from oweit import ui
 
-        ui.serve(args.db or cfg["db"], cfg, args.port, not args.no_open)
+        ui.serve(args.db or cfg["db"], cfg, args.port, not args.no_open, args.demo)
         return 0
     conn = store.connect(args.db or cfg["db"])
     try:
