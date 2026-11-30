@@ -95,7 +95,8 @@ uv tool install git+https://github.com/NAMAN-VERMA-02/oweit
 
 `oweit ui` opens the same list in your browser, on 127.0.0.1 only, with a one-time key in the
 link it prints. It marks promises kept or snoozes them for a day or a week, and never calls an
-LLM.
+LLM. `oweit ui --demo` shows 14 synthetic promises in a temp copy that is deleted on exit, so
+you can try it before scanning anything.
 
 `oweit stats` shows the live numbers: reminders per promise, promises moved because you were
 busy, and LLM calls made.
