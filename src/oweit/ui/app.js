@@ -1,3 +1,7 @@
+import { h } from "./dom.js";
+import "./hover.js";
+import { isOpen, seen, startTour } from "./tour.js";
+
 const token = new URLSearchParams(location.hash.slice(1)).get("t") || "";
 const main = document.getElementById("main");
 const toast = document.getElementById("toast");
@@ -16,17 +20,6 @@ const CHANNELS = {
 };
 
 let state = null;
-
-function h(tag, attrs, ...kids) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs || {})) {
-    if (k === "class") el.className = v;
-    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else if (v !== false && v != null) el.setAttribute(k, v);
-  }
-  el.append(...kids.flat().filter((k) => k != null));
-  return el;
-}
 
 function icon(id) {
   const s = document.createElementNS(SVG, "svg");
@@ -213,7 +206,8 @@ function promiseItem(p, today) {
   const when = h(
     "p",
     { class: "when" },
-    h("span", {}, icon(iconId), `On ${channel}, said ${shortDay(ymd(p.said), today)}`),
+    h("span", { class: `tag ${p.channel === "whatsapp" ? "tag-chat" : "tag-mail"}` }, icon(iconId), channel === "email" ? "Email" : channel),
+    h("span", {}, `said ${shortDay(ymd(p.said), today)}`),
     kept ? null : h("span", {}, reminderWords(p.remind_on, today)),
   );
   const li = h(
@@ -251,7 +245,7 @@ function section(key, title, items, today) {
   ul.append(...items.map((p) => promiseItem(p, today)));
   return h(
     "section",
-    { id: key, "aria-labelledby": `h-${key}` },
+    { id: key, class: `block cat-${key}`, "aria-labelledby": `h-${key}` },
     h("h2", { id: `h-${key}` }, title, " ", h("span", { class: "count", "data-key": key, "data-to": items.length }, String(items.length))),
     ul,
   );
@@ -261,16 +255,16 @@ function errorView(e) {
   const db = e.data?.db || state?.db || "";
   if (e.status === 403 || !token) {
     return h(
-      "div",
-      { class: "state" },
+      "section",
+      { class: "block cat-plain state" },
       h("h2", {}, "This page lost its key"),
       h("p", {}, "oweit ui gives each run a fresh link with a one-time key in it. Run the command again and open the link it prints."),
       h("pre", { class: "cmd" }, "oweit ui"),
     );
   }
   return h(
-    "div",
-    { class: "state" },
+    "section",
+    { class: "block cat-plain state" },
     h("h2", {}, "Can't open the promise database"),
     h("p", {}, e.data?.error || e.message),
     db ? h("p", {}, "Looking at ", h("span", { class: "path" }, db)) : null,
@@ -286,11 +280,12 @@ function errorView(e) {
 
 function emptyView(db) {
   return h(
-    "div",
-    { class: "state" },
+    "section",
+    { class: "block cat-plain state" },
     h("h2", {}, "Nothing imported yet"),
     h("p", {}, "Export a WhatsApp chat (without media) or a Gmail mbox, then scan it. oweit finds the promises you made and lists them here."),
     h("pre", { class: "cmd" }, 'oweit scan "WhatsApp Chat with Riya.txt" Sent.mbox'),
+    h("p", {}, h("button", { class: "keep", type: "button", onclick: (e) => loadDemo(e.currentTarget) }, "Try it with demo data", spinner())),
     h("p", { class: "small" }, "The scan needs a Claude or Gemini key. This page never uses one. Reload it after the scan."),
     h("p", { class: "small" }, "Looking for promises in ", h("span", { class: "path" }, db)),
   );
@@ -305,14 +300,16 @@ function render() {
   document.getElementById("now").textContent = state.header.now || "";
   document.getElementById("dbpath").textContent = state.db;
   main.setAttribute("aria-busy", "false");
+  document.getElementById("demo-banner").hidden = !state.demo;
+  heroSync();
   main.replaceChildren();
   const ps = state.promises;
   if (!ps.length) {
-    main.append(state.imported ? h("div", { class: "state" }, h("h2", {}, "Nothing owed. Nice.")) : emptyView(state.db));
+    main.append(state.imported ? h("section", { class: "block cat-plain state" }, h("h2", {}, "Nothing owed. Nice.")) : emptyView(state.db));
     return;
   }
   const open = ps.filter((p) => p.group !== "kept");
-  if (!open.length) main.append(h("div", { class: "state" }, h("h2", {}, "Nothing owed. Nice."), h("p", {}, "Every promise below is kept.")));
+  if (!open.length) main.append(h("section", { class: "block cat-plain state" }, h("h2", {}, "Nothing owed. Nice."), h("p", {}, "Every promise below is kept.")));
   for (const [key, title] of GROUPS) {
     const items = ps.filter((p) => p.group === key);
     if (items.length) main.append(section(key, title, items, today));
@@ -348,6 +345,47 @@ async function load() {
   }
 }
 
+// ---- demo and tour ----
+
+const isEmpty = () => !state.promises.length && !state.imported;
+
+async function loadDemo(btn) {
+  btn?.classList.add("loading");
+  if (btn) btn.disabled = true;
+  try {
+    await api("/api/demo", {});
+  } catch (e) {
+    btn?.classList.remove("loading");
+    if (btn) btn.disabled = false;
+    return say(`Couldn't start the demo: ${e.message}`);
+  }
+  await load().then(() => state && !seen() && openTour());
+  startTour();
+}
+
+// ---- welcome hero: before anything is imported, or in demo ----
+function heroSync() {
+  const demo = state.demo;
+  document.getElementById("hero").hidden = !(demo || isEmpty());
+  document.getElementById("hero-a").textContent = demo ? "See what's due soon" : "Try it with demo data";
+  document.getElementById("hero-b").textContent = demo ? "Use my data" : "How it works";
+  document.getElementById("hero-line").textContent = demo
+    ? "14 sample promises from made-up chats and emails. Mark one kept, snooze another, and see how the day's reminder works."
+    : "oweit finds the promises you made in WhatsApp chats and email, and reminds you once a day. Never while you're busy.";
+}
+document.getElementById("hero-a").addEventListener("click", (e) => {
+  if (!state.demo) return loadDemo(e.currentTarget);
+  const first = main.querySelector(".block");
+  first?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  first?.querySelector("button")?.focus({ preventScroll: true });
+});
+document.getElementById("hero-b").addEventListener("click", () =>
+  state.demo ? document.getElementById("use-mine").click() : openTour());
+
+const openTour = (opts = {}) => state && startTour({ empty: isEmpty(), loadDemo: () => loadDemo(), ...opts });
+document.getElementById("help").addEventListener("click", () => openTour());
+document.getElementById("use-mine").addEventListener("click", () => openTour({ last: true, empty: false }));
+
 // ---- actions ----
 
 async function keep(p, li, btn) {
@@ -362,7 +400,7 @@ async function keep(p, li, btn) {
   await new Promise((r) => setTimeout(r, still() ? 0 : 260));
   if (!still()) await li.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: EASE, fill: "forwards" }).finished;
   const next = li.nextElementSibling || li.previousElementSibling;
-  await load();
+  await load().then(() => state && !seen() && openTour());
   const target = next && main.querySelector(`[data-id="${next.dataset.id}"]`);
   (target || main.querySelector(".promise"))?.focus();
 }
@@ -375,30 +413,13 @@ async function snooze(p, li, days, btn) {
     busy(li, btn, false);
     return say(`Couldn't snooze that: ${e.message}`);
   }
-  await load();
+  await load().then(() => state && !seen() && openTour());
   const again = main.querySelector(`[data-id="${p.id}"]`);
   again?.focus();
   // nudged later: a few px to the right and back
   if (!still()) again?.animate([{ transform: "none" }, { transform: "translateX(10px)" }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(0.65, 0, 0.35, 1)" });
   say(days === 1 ? "Snoozed for a day." : "Snoozed for a week.");
 }
-
-// ---- scroll ----
-
-const bar = document.getElementById("bar");
-let ticking = false;
-addEventListener(
-  "scroll",
-  () => {
-    if (ticking) return;
-    ticking = true;
-    requestAnimationFrame(() => {
-      bar.classList.toggle("scrolled", scrollY > 8);
-      ticking = false;
-    });
-  },
-  { passive: true },
-);
 
 // Browsers without scroll-driven animations get a one-time fade-up as items scroll in.
 // Everything is visible by default; the class only adds a short animation.
@@ -412,13 +433,13 @@ function watchReveals() {
       io.unobserve(e.target);
     }
   });
-  main.querySelectorAll(".promise, section h2").forEach((el) => io.observe(el));
+  main.querySelectorAll(".block").forEach((el) => io.observe(el));
 }
 
 // ---- keyboard ----
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") hideToast();
+  if (e.key === "Escape" && !isOpen()) hideToast();
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const items = [...main.querySelectorAll("#soon .promise, #later .promise, #none .promise, #kept .promise")];
   const cur = e.target.closest?.(".promise");
@@ -438,4 +459,4 @@ addEventListener("resize", () => {
   resizing = setTimeout(redrawKept, 120);
 });
 
-load();
+load().then(() => state && !seen() && openTour());
