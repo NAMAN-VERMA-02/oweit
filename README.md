@@ -21,6 +21,9 @@ reminder as quiet as it can be while still arriving in time.
 
 ## How it works
 
+![oweit pipeline drawn as a metro map: Import → Parse → Prefilter → LLM extract → dateparser → SQLite → Planner](docs/pipeline.svg)
+
+
 ```
 WhatsApp .txt / Gmail .mbox
   │  parse: Android + iOS export formats, quoted email replies stripped
